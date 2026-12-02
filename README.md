@@ -133,3 +133,11 @@ NIKO ANALOG 37 is a browser-based digital synthesizer and techno groovebox with 
 [LICENSE.md](LICENSE.md) preserves existing rights for original Studio Niko Design contributions; publication alone is not an open-source license. Third-party rights remain unaffected. Reproducible issue reports are welcome subject to these terms.
 
 **Studio Niko Design** · Browser-native music production.
+
+## Contrôle qualité initial — 2 décembre 2026
+
+`node --test tests/static-quality.cjs` (Node.js 22, sans paquet supplémentaire).
+
+Contrôle statique des scripts, commandes de transport, enregistrement et gestion des patches. Le rendu audio, les périphériques MIDI et les exports réels ne sont pas validés par ce test.
+
+Les résultats doivent être consultés sur GitHub Actions pour la révision concernée. Aucune licence existante modifiée.
