@@ -1,0 +1,26 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),test=require('node:test');
+const root=path.resolve(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+test('entry point and essential controls',()=>{
+ assert.match(html,/<!doctype html>/i);
+ assert.match(html,/<meta\b[^>]*name=["']viewport["']/i);
+ for(const id of ["audioStart","play","stop","bpm","rec","savePatch","loadPatch","panic"]){
+  assert(new RegExp('\\bid=["\']'+id+'["\']').test(html),'Missing control: '+id);
+ }
+});
+test('classic inline JavaScript parses, local scripts exist',()=>{
+ const matches=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+ let count=0;
+ for(const [,attrs,body] of matches){
+  const src=attrs.match(/\bsrc=["']([^"']+)["']/i);
+  if(src&&!/^(?:https?:|\/\/)/i.test(src[1])){
+   const target=path.resolve(root,src[1]);
+   assert(target.startsWith(root+path.sep)&&fs.existsSync(target),'Missing local script');
+  }
+  if(body.trim()&&!/\btype=["'](?:application\/json|importmap|module)["']/i.test(attrs)){new vm.Script(body);count++;}
+ }
+ assert(count>0,'Expected at least one inline script');
+ for(const file of ["service-worker.js"])new vm.Script(fs.readFileSync(path.join(root,file),'utf8'),{filename:file});
+});
+test('PWA manifest and local icons',()=>{const m=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8'));assert(m.name&&m.start_url);for(const icon of m.icons||[]){const target=path.resolve(root,icon.src);assert(target.startsWith(root+path.sep)&&fs.existsSync(target),'Missing icon');}});
