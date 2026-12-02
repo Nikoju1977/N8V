@@ -24,3 +24,19 @@ test('classic inline JavaScript parses, local scripts exist',()=>{
  for(const file of ["service-worker.js"])new vm.Script(fs.readFileSync(path.join(root,file),'utf8'),{filename:file});
 });
 test('PWA manifest and local icons',()=>{const m=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8'));assert(m.name&&m.start_url);for(const icon of m.icons||[]){const target=path.resolve(root,icon.src);assert(target.startsWith(root+path.sep)&&fs.existsSync(target),'Missing icon');}});
+
+test('real PCM encoder clips, silences invalid samples and preserves channel order',async()=>{
+ const begin=html.indexOf('function pcm16Stereo('),end=html.indexOf('async function startRecording()',begin);
+ assert(begin>=0&&end>begin);
+ const {pcm16Stereo,encodeWav}=vm.runInNewContext(html.slice(begin,end)+'\n;({pcm16Stereo,encodeWav})',{Blob,Uint8Array,DataView,ArrayBuffer});
+ const chunk=pcm16Stereo(new Float32Array([-1,1,NaN,0.5]),new Float32Array([1,-1,Infinity,-0.5]));
+ const wav=encodeWav([chunk],4,48000);
+ const buf=Buffer.from(await wav.arrayBuffer());
+ assert.equal(wav.type,'audio/wav');assert.equal(buf.length,60);assert.equal(buf.toString('ascii',0,4),'RIFF');assert.equal(buf.readUInt32LE(4),52);assert.equal(buf.toString('ascii',8,12),'WAVE');assert.equal(buf.readUInt16LE(22),2);assert.equal(buf.readUInt32LE(24),48000);assert.equal(buf.readUInt16LE(34),16);assert.equal(buf.readUInt32LE(40),16);
+ assert.deepEqual(Array.from({length:8},(_,i)=>buf.readInt16LE(44+2*i)),[-32768,32767,32767,-32768,0,0,16383,-16384]);
+ const clipped=pcm16Stereo(new Float32Array([2,-2,0]),new Float32Array([-2,2,0]),2);
+ assert.equal(clipped.byteLength,8);
+ assert.equal(encodeWav([clipped,clipped],4,44100).size,60);
+ assert.throws(()=>encodeWav([clipped],3,44100),/incohérente/);
+ assert.throws(()=>pcm16Stereo(new Float32Array(2),new Float32Array(1)),/invalide/);
+});

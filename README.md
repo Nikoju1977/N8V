@@ -10,7 +10,6 @@
 
 **STUDIO NIKO DESIGN** · Build smart. Stay lightweight. Create without limits.
 
-> [Insérer ici un GIF de démonstration / Insert demo GIF here]
 
 ## Pourquoi ce projet ?
 
@@ -141,3 +140,7 @@ NIKO ANALOG 37 is a browser-based digital synthesizer and techno groovebox with 
 Contrôle statique des scripts, commandes de transport, enregistrement et gestion des patches. Le rendu audio, les périphériques MIDI et les exports réels ne sont pas validés par ce test.
 
 Les résultats doivent être consultés sur GitHub Actions pour la révision concernée. Aucune licence existante modifiée.
+
+## Capture PCM à mémoire réduite
+
+La capture convertit chaque bloc directement en PCM16 stéréo (4 octets par trame au lieu de 8 pour les deux canaux Float32 conservés). L'export assemble un en-tête WAV et les blocs PCM sans créer de tampon PCM contigu supplémentaire côté JavaScript. À 48 kHz, 12 minutes représentent 138 240 000 octets de blocs PCM au lieu de 276 480 000 octets de blocs Float32, hors surcoûts du navigateur et copies Blob. La limite est appliquée exactement au nombre de trames. Les tests Node vérifient le véritable encodeur embarqué, pas la capture microphone/audio réelle ni la mémoire maximale sur téléphone. ScriptProcessorNode reste utilisé ; aucun changement du mixage ou de la résolution d'export.
