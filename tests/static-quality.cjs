@@ -40,3 +40,15 @@ test('real PCM encoder clips, silences invalid samples and preserves channel ord
  assert.throws(()=>encodeWav([clipped],3,44100),/incohérente/);
  assert.throws(()=>pcm16Stereo(new Float32Array(2),new Float32Array(1)),/invalide/);
 });
+
+test('offline worker preserves unrelated caches and only handles its own scope',async()=>{
+ const listeners={},deleted=[],seen=[];
+ const cache={match:async req=>{seen.push(req.url||req);return 'own-cache';},put:async()=>{}};
+ const self={registration:{scope:'https://example.test/N8V/'},addEventListener:(name,fn)=>listeners[name]=fn,clients:{claim:async()=>{}},skipWaiting:async()=>{}};
+ const caches={keys:async()=>['niko-analog37-v3','niko-analog37-v4','other-app-v7'],delete:async key=>deleted.push(key),open:async key=>{assert.equal(key,'niko-analog37-v4');return cache;}};
+ vm.runInNewContext(fs.readFileSync(path.join(root,'service-worker.js'),'utf8'),{self,caches,URL,Response,fetch:async()=>{throw Error('offline');}});
+ let work;listeners.activate({waitUntil:p=>work=p});await work;assert.deepEqual(deleted,['niko-analog37-v3']);
+ for(const url of ['https://example.test/other/index.html','https://other.test/N8V/index.html']){let called=false;listeners.fetch({request:{method:'GET',mode:'navigate',url},respondWith:()=>called=true});assert.equal(called,false);}
+ let response;listeners.fetch({request:{method:'GET',mode:'navigate',url:'https://example.test/N8V/'},respondWith:p=>response=p});
+ assert.equal(await response,'own-cache');assert.deepEqual(seen,['https://example.test/N8V/']);
+});
