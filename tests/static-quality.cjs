@@ -52,3 +52,14 @@ test('offline worker preserves unrelated caches and only handles its own scope',
  let response;listeners.fetch({request:{method:'GET',mode:'navigate',url:'https://example.test/N8V/'},respondWith:p=>response=p});
  assert.equal(await response,'own-cache');assert.deepEqual(seen,['https://example.test/N8V/']);
 });
+
+test('patch validation rejects unsafe tempo and oscillator values without changing current state',()=>{
+ const s=html.slice(html.indexOf('const S={'),html.indexOf('function human('));
+ const begin=html.indexOf('function validatePatch('),end=html.indexOf('function restore(',begin);
+ assert(begin>=0&&end>begin);
+ const {validatePatch,state}=vm.runInNewContext(s+html.slice(begin,end)+';({validatePatch,state:S})');
+ const make=()=>({version:1,settings:{bpm:132,osc1wave:'square'},drumPattern:Array.from({length:8},()=>Array(16).fill(0)),bassSteps:Array(16).fill(null),melodySteps:Array(64).fill(null)});
+ const valid=make();valid.bassSteps[0]={note:36,accent:true};valid.melodySteps[0]=48;assert.equal(validatePatch(JSON.stringify(valid)).settings.osc1wave,'square');
+ const invalid=[p=>p.settings.bpm=0,p=>p.settings.bpm=-120,p=>p.settings.osc1wave='invalid',p=>p.settings.cutoff=0,p=>p.settings.seqPage=4,p=>p.settings.arpDiv='0',p=>p.drumPattern[0][0]=99,p=>p.bassSteps[0]={note:36},p=>p.melodySteps.pop(),p=>p.version=2];
+ for(const mutate of invalid){const p=make();mutate(p);assert.throws(()=>validatePatch(JSON.stringify(p)));assert.equal(state.bpm,132);assert.equal(state.osc1wave,'sawtooth');}
+});
